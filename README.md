@@ -98,16 +98,16 @@ constraint violation (e.g. two simultaneous requests) is translated to `Duplicat
 All writes run in one transaction, so a failed request leaves stored data unchanged.
 
 ## Verification (requests in `requests.http`, VS Code REST Client; can be pasted into Postman)
-- [ ] Valid Lab 02 requests still work (section A, C)
-- [ ] Invalid POST / PUT / PATCH -> 400, data unchanged (section D)
-- [ ] Invalid ids and paging parameters -> 400 (section E)
-- [ ] All five paginated routes, including empty and out-of-range results (section B)
-- [ ] Mixed-case tag search with `java` (B6-B8, B13)
-- [ ] Missing resources -> 404; unknown owner -> 404 (section F, B18)
-- [ ] Duplicate email -> 409 and data unchanged (section G)
-- [ ] Malformed JSON, wrong types, missing parameters -> 400; 405 and 415 keep their status (D19, D7, E, H)
-- [ ] `catchAll` returns the safe 500 for a simulated unexpected exception (I1)
-- [ ] Data survives a restart
+- [✓] Valid Lab 02 requests still work (section A, C)
+- [✓] Invalid POST / PUT / PATCH -> 400, data unchanged (section D)
+- [✓] Invalid ids and paging parameters -> 400 (section E)
+- [✓] All five paginated routes, including empty and out-of-range results (section B)
+- [✓] Mixed-case tag search with `java` (B6-B8, B13)
+- [✓] Missing resources -> 404; unknown owner -> 404 (section F, B18)
+- [✓] Duplicate email -> 409 and data unchanged (section G)
+- [✓] Malformed JSON, wrong types, missing parameters -> 400; 405 and 415 keep their status (D19, D7, E, H)
+- [✓] `catchAll` returns the safe 500 for a simulated unexpected exception (I1)
+- [✓] Data survives a restart
 
 ## Out of scope
 Authentication, slots, booking requests and session history (later labs).
