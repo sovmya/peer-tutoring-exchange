@@ -1,198 +1,446 @@
 @baseUrl = http://localhost:8080/api
 
-### ===== SAMPLE WALKTHROUGH FROM THE BRIEF =====
+############################################################
+### A. SEED DATA (valid requests, Lab 02 behaviour still works)
+############################################################
 
-### 1. Create Asha Rao -> 201
+### A1 profile 1 -> 201
 POST {{baseUrl}}/profiles
 Content-Type: application/json
 
-{
-  "name": "Asha Rao",
-  "email": "asha@example.test",
-  "bio": "Teaches Java to beginners",
-  "tags": ["java"]
-}
+{ "name": "Asha Rao", "email": "asha@example.test", "bio": "Teaches Java to beginners", "tags": ["java"] }
 
-### 2. Create listing under profile 1 -> 201
+### A2 profile 2 -> 201
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Ravi Kumar", "email": "ravi@example.test", "bio": "Teaches Python and data structures", "tags": ["python", "dsa"] }
+
+### A3 profile 3 -> 201
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Meera Iyer", "email": "meera@example.test", "bio": "Spring Boot mentor", "tags": ["Java", "spring"] }
+
+### A4 profile 4 -> 201
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Kiran Das", "email": "kiran@example.test", "bio": "Backend interview coach", "tags": ["JAVA"] }
+
+### A5 listing 1 (owner 1) -> 201
 POST {{baseUrl}}/listings
 Content-Type: application/json
 
-{
-  "title": "Java collections practice",
-  "description": "Beginner exercises on lists and maps",
-  "tags": ["collections"],
-  "ownerId": 1
-}
+{ "title": "Java collections practice", "description": "Beginner exercises on lists and maps", "tags": ["collections", "java"], "ownerId": 1 }
 
-### 3. Find profile by tag -> 200, contains Asha
-GET {{baseUrl}}/profiles/search?tag=java
-
-### 4. Find listing by tag -> 200, contains the listing
-GET {{baseUrl}}/listings/search?tag=collections
-
-### 5. Retrieve the listing through its owner -> 200
-GET {{baseUrl}}/listings/by-owner/1
-
-### ===== BOTH MODULES: CRUD =====
-
-### 6. List profiles -> 200
-GET {{baseUrl}}/profiles
-
-### 7. List listings -> 200
-GET {{baseUrl}}/listings
-
-### 8. Get profile by id -> 200
-GET {{baseUrl}}/profiles/1
-
-### 9. Get listing by id -> 200
-GET {{baseUrl}}/listings/1
-
-### 10. Create a second profile -> 201
-POST {{baseUrl}}/profiles
+### A6 listing 2 (owner 1) -> 201
+POST {{baseUrl}}/listings
 Content-Type: application/json
 
-{
-  "name": "Ravi Kumar",
-  "email": "ravi@example.test",
-  "bio": "Teaches Python and data structures",
-  "tags": ["python", "dsa"]
-}
+{ "title": "Java streams workshop", "description": "Intermediate streams and lambdas", "tags": ["java", "streams"], "ownerId": 1 }
 
-### ===== UPDATES =====
+### A7 listing 3 (owner 1) -> 201
+POST {{baseUrl}}/listings
+Content-Type: application/json
 
-### 11. PUT profile (full editable state) -> 200
+{ "title": "Spring Boot basics", "description": "Controllers, services and repositories", "tags": ["java", "spring"], "ownerId": 1 }
+
+############################################################
+### B. PAGINATION (all five paginated routes)
+############################################################
+
+### B1 profiles default paging -> 200, page 0, size 10, totalElements 4, totalPages 1, first true, last true
+GET {{baseUrl}}/profiles
+
+### B2 profiles page 0 size 2 -> 2 items, totalPages 2, first true, last false
+GET {{baseUrl}}/profiles?page=0&size=2
+
+### B3 profiles page 1 size 2 -> 2 items, first false, last true
+GET {{baseUrl}}/profiles?page=1&size=2
+
+### B4 profiles out-of-range page -> 200, content [], totalElements 4, totalPages 2, last true
+GET {{baseUrl}}/profiles?page=50&size=2
+
+### B5 profiles absurd page (offset overflow guard) -> 200, content [], totalElements 4
+GET {{baseUrl}}/profiles?page=2147483647&size=100
+
+### B6 profiles search tag=java (3 matches) page 0 size 2 -> 2 items, totalElements 3, totalPages 2
+GET {{baseUrl}}/profiles/search?tag=java&page=0&size=2
+
+### B7 profiles search page 1 -> 1 item, last true
+GET {{baseUrl}}/profiles/search?tag=java&page=1&size=2
+
+### B8 mixed-case tag -> same 3 matches, each profile once
+GET {{baseUrl}}/profiles/search?tag=JaVa
+
+### B9 no match -> 200, content [], totalElements 0, totalPages 0, first true, last true
+GET {{baseUrl}}/profiles/search?tag=cobol
+
+### B10 listings default paging -> 3 items
+GET {{baseUrl}}/listings
+
+### B11 listings page 0 size 2 -> 2 items, totalPages 2
+GET {{baseUrl}}/listings?page=0&size=2
+
+### B12 listings out-of-range -> 200, content []
+GET {{baseUrl}}/listings?page=9&size=2
+
+### B13 listings search tag=JAVA -> 3 listings, each once
+GET {{baseUrl}}/listings/search?tag=JAVA
+
+### B14 listings search no match -> 200 empty page
+GET {{baseUrl}}/listings/search?tag=cobol
+
+### B15 listings by owner 1, page 0 size 2 -> 2 items, totalElements 3
+GET {{baseUrl}}/listings/by-owner/1?page=0&size=2
+
+### B16 listings by owner 1, page 1 size 2 -> 1 item
+GET {{baseUrl}}/listings/by-owner/1?page=1&size=2
+
+### B17 existing owner with no listings -> 200, content [], totalElements 0
+GET {{baseUrl}}/listings/by-owner/2
+
+### B18 unknown owner -> 404 (not an empty 200)
+GET {{baseUrl}}/listings/by-owner/999
+
+############################################################
+### C. READ / UPDATE (valid)
+############################################################
+
+### C1 get profile -> 200
+GET {{baseUrl}}/profiles/1
+
+### C2 get listing -> 200
+GET {{baseUrl}}/listings/1
+
+### C3 PUT profile -> 200
 PUT {{baseUrl}}/profiles/1
 Content-Type: application/json
 
-{
-  "name": "Asha Rao",
-  "email": "asha@example.test",
-  "bio": "Teaches Java and Spring Boot to beginners",
-  "tags": ["java", "spring"]
-}
+{ "name": "Asha Rao", "email": "asha@example.test", "bio": "Teaches Java and Spring to beginners", "tags": ["java", "spring"] }
 
-### 12. PATCH profile, only bio -> 200, name/email/tags unchanged
+### C4 PATCH only bio -> 200, other fields unchanged
 PATCH {{baseUrl}}/profiles/1
 Content-Type: application/json
 
-{
-  "bio": "Patched bio only"
-}
+{ "bio": "Patched bio text" }
 
-### 13. PATCH with explicit null -> 200, bio stays unchanged (null = no change), name changes
+### C5 PATCH empty object -> 200, no-op
 PATCH {{baseUrl}}/profiles/1
 Content-Type: application/json
 
-{
-  "name": "Asha R. Rao",
-  "bio": null
-}
+{}
 
-### 14. PUT listing -> 200
+### C6 PATCH tags [] -> 200, tags cleared
+PATCH {{baseUrl}}/profiles/1
+Content-Type: application/json
+
+{ "tags": [] }
+
+### C7 PUT listing -> 200
 PUT {{baseUrl}}/listings/1
 Content-Type: application/json
 
-{
-  "title": "Java collections practice v2",
-  "description": "Beginner exercises on lists, sets and maps",
-  "tags": ["collections", "java"],
-  "ownerId": 1
-}
+{ "title": "Java collections practice v2", "description": "Lists, sets and maps for beginners", "tags": ["collections", "java"], "ownerId": 1 }
 
-### 15. PATCH listing, only title -> 200, rest unchanged
+### C8 PATCH listing only title -> 200, rest unchanged
 PATCH {{baseUrl}}/listings/1
 Content-Type: application/json
 
-{
-  "title": "Java collections - patched title"
-}
+{ "title": "Java collections - patched" }
 
-### ===== LOOKUPS =====
+### C9 PATCH listing empty object -> 200 no-op
+PATCH {{baseUrl}}/listings/1
+Content-Type: application/json
 
-### 16. Mixed-case tag search (profiles) -> 200, finds Asha
-GET {{baseUrl}}/profiles/search?tag=JaVa
+{}
 
-### 17. Mixed-case tag search (listings) -> 200, finds the listing once
-GET {{baseUrl}}/listings/search?tag=COLLECTIONS
+### C10 boundary: 5-char bio and 40-char tag are valid -> 200
+PATCH {{baseUrl}}/profiles/4
+Content-Type: application/json
 
-### 18. No results -> 200 []
-GET {{baseUrl}}/profiles/search?tag=cobol
+{ "bio": "abcde", "tags": ["abcdefghijklmnopqrstuvwxyzabcdefghijklmn"] }
 
-### 19. No results (listings) -> 200 []
-GET {{baseUrl}}/listings/search?tag=cobol
+############################################################
+### D. INVALID BODIES -> 400 (data must stay unchanged)
+############################################################
 
-### 20. Listings of an existing owner with no listings -> 200 []
-GET {{baseUrl}}/listings/by-owner/2
-
-### 21. Listings of an unknown owner -> 404
-GET {{baseUrl}}/listings/by-owner/999
-
-### ===== ERRORS =====
-
-### 22. Duplicate email, different case -> 409
+### D1 POST profile: everything missing
 POST {{baseUrl}}/profiles
 Content-Type: application/json
 
-{
-  "name": "Another Asha",
-  "email": "ASHA@example.test",
-  "bio": "Duplicate",
-  "tags": []
-}
+{}
 
-### 23. PUT using another profile's email -> 409
-PUT {{baseUrl}}/profiles/2
-Content-Type: application/json
-
-{
-  "name": "Ravi Kumar",
-  "email": "asha@example.test",
-  "bio": "Teaches Python and data structures",
-  "tags": ["python"]
-}
-
-### 24. Invalid input (blank name, bad email) -> 400
+### D2 POST profile: name 1 char, bad email, bio 4 chars
 POST {{baseUrl}}/profiles
 Content-Type: application/json
 
-{
-  "name": "",
-  "email": "not-an-email",
-  "bio": "x"
-}
+{ "name": "A", "email": "not-an-email", "bio": "abcd", "tags": [] }
 
-### 25. Invalid PATCH (blank name) -> 400
+### D3 POST profile: blank name
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "   ", "email": "blank@example.test", "bio": "Valid bio", "tags": [] }
+
+### D4 POST profile: tags missing
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "No Tags", "email": "notags@example.test", "bio": "Valid bio" }
+
+### D5 POST profile: 11 tags
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Too Many", "email": "many@example.test", "bio": "Valid bio", "tags": ["t1","t2","t3","t4","t5","t6","t7","t8","t9","t10","t11"] }
+
+### D6 POST profile: blank tag and 41-char tag
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Bad Tags", "email": "badtags@example.test", "bio": "Valid bio", "tags": ["  ", "abcdefghijklmnopqrstuvwxyzabcdefghijklmno"] }
+
+### D7 POST profile: tags is a string, not an array (wrong JSON type)
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Wrong Type", "email": "wrong@example.test", "bio": "Valid bio", "tags": "java" }
+
+### D8 PUT profile invalid (same rules as create)
+PUT {{baseUrl}}/profiles/1
+Content-Type: application/json
+
+{ "name": "", "email": "bad", "bio": "x", "tags": null }
+
+### D9 PATCH explicit null name -> 400
 PATCH {{baseUrl}}/profiles/1
 Content-Type: application/json
 
-{
-  "name": "   "
-}
+{ "name": null }
 
-### 26. Missing profile -> 404
+### D10 PATCH explicit null tags -> 400
+PATCH {{baseUrl}}/profiles/1
+Content-Type: application/json
+
+{ "tags": null }
+
+### D11 PATCH blank name -> 400
+PATCH {{baseUrl}}/profiles/1
+Content-Type: application/json
+
+{ "name": "   " }
+
+### D12 PATCH bad email -> 400
+PATCH {{baseUrl}}/profiles/1
+Content-Type: application/json
+
+{ "email": "nope" }
+
+### D13 POST listing: missing everything
+POST {{baseUrl}}/listings
+Content-Type: application/json
+
+{}
+
+### D14 POST listing: ownerId 0 (not positive)
+POST {{baseUrl}}/listings
+Content-Type: application/json
+
+{ "title": "Valid title", "description": "Valid description", "tags": [], "ownerId": 0 }
+
+### D15 POST listing: ownerId as text (wrong type)
+POST {{baseUrl}}/listings
+Content-Type: application/json
+
+{ "title": "Valid title", "description": "Valid description", "tags": [], "ownerId": "one" }
+
+### D16 PUT listing without ownerId -> 400 (required on replace)
+PUT {{baseUrl}}/listings/1
+Content-Type: application/json
+
+{ "title": "Valid title", "description": "Valid description", "tags": [] }
+
+### D17 PATCH listing explicit null ownerId -> 400
+PATCH {{baseUrl}}/listings/1
+Content-Type: application/json
+
+{ "ownerId": null }
+
+### D18 PATCH listing ownerId -5 -> 400
+PATCH {{baseUrl}}/listings/1
+Content-Type: application/json
+
+{ "ownerId": -5 }
+
+### D19 malformed JSON -> 400
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Broken",
+
+### D20 missing body -> 400
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+############################################################
+### E. INVALID IDS AND PAGING PARAMETERS -> 400
+############################################################
+
+### E1 id 0
+GET {{baseUrl}}/profiles/0
+
+### E2 id negative
+GET {{baseUrl}}/profiles/-3
+
+### E3 id not a number
+GET {{baseUrl}}/profiles/abc
+
+### E4 listing id 0
+GET {{baseUrl}}/listings/0
+
+### E5 PUT with id 0 (and a valid body)
+PUT {{baseUrl}}/profiles/0
+Content-Type: application/json
+
+{ "name": "Asha Rao", "email": "asha@example.test", "bio": "Valid bio", "tags": [] }
+
+### E6 page negative
+GET {{baseUrl}}/profiles?page=-1
+
+### E7 size 0
+GET {{baseUrl}}/profiles?size=0
+
+### E8 size 101
+GET {{baseUrl}}/listings?size=101
+
+### E9 page not a number
+GET {{baseUrl}}/listings?page=abc
+
+### E10 owner id 0
+GET {{baseUrl}}/listings/by-owner/0
+
+### E11 owner id not a number
+GET {{baseUrl}}/listings/by-owner/abc
+
+### E12 search without tag
+GET {{baseUrl}}/profiles/search
+
+### E13 search with blank tag
+GET {{baseUrl}}/listings/search?tag=%20%20
+
+### E14 search with 41-char tag
+GET {{baseUrl}}/profiles/search?tag=abcdefghijklmnopqrstuvwxyzabcdefghijklmno
+
+### E15 search with bad page
+GET {{baseUrl}}/profiles/search?tag=java&page=-2&size=500
+
+############################################################
+### F. MISSING RESOURCES -> 404
+############################################################
+
+### F1 profile
 GET {{baseUrl}}/profiles/999
 
-### 27. Missing listing -> 404
+### F2 listing
 GET {{baseUrl}}/listings/999
 
-### 28. Listing with unknown owner -> 404
+### F3 PUT unknown profile
+PUT {{baseUrl}}/profiles/999
+Content-Type: application/json
+
+{ "name": "Ghost Person", "email": "ghost@example.test", "bio": "Valid bio", "tags": [] }
+
+### F4 PATCH unknown profile
+PATCH {{baseUrl}}/profiles/999
+Content-Type: application/json
+
+{ "bio": "Valid bio text" }
+
+### F5 PUT unknown listing
+PUT {{baseUrl}}/listings/999
+Content-Type: application/json
+
+{ "title": "Valid title", "description": "Valid description", "tags": [], "ownerId": 1 }
+
+### F6 PATCH unknown listing
+PATCH {{baseUrl}}/listings/999
+Content-Type: application/json
+
+{ "title": "Valid title" }
+
+### F7 create listing with unknown owner
 POST {{baseUrl}}/listings
 Content-Type: application/json
 
-{
-  "title": "Ghost listing",
-  "description": "Owner does not exist",
-  "tags": ["java"],
-  "ownerId": 999
-}
+{ "title": "Ghost listing", "description": "Owner does not exist", "tags": [], "ownerId": 999 }
 
-### 29. Listing with invalid input (no title, no ownerId) -> 400
-POST {{baseUrl}}/listings
+### F8 PUT listing with unknown owner (listing must stay unchanged)
+PUT {{baseUrl}}/listings/1
 Content-Type: application/json
 
-{
-  "description": "Missing title and owner"
-}
+{ "title": "Should not be saved", "description": "Owner does not exist", "tags": [], "ownerId": 999 }
 
-### 30. Search without the tag parameter -> 400
-GET {{baseUrl}}/profiles/search
+### F9 PATCH listing: title valid but ownerId unknown (title must NOT change)
+PATCH {{baseUrl}}/listings/1
+Content-Type: application/json
+
+{ "title": "Should not be saved", "ownerId": 999 }
+
+### F10 confirm listing 1 is unchanged -> 200 with the old title
+GET {{baseUrl}}/listings/1
+
+############################################################
+### G. DUPLICATE EMAIL -> 409
+############################################################
+
+### G1 create with existing email, different case
+POST {{baseUrl}}/profiles
+Content-Type: application/json
+
+{ "name": "Another Asha", "email": "ASHA@example.test", "bio": "Duplicate email", "tags": [] }
+
+### G2 PUT profile 2 using profile 1's email
+PUT {{baseUrl}}/profiles/2
+Content-Type: application/json
+
+{ "name": "Ravi Kumar", "email": "asha@example.test", "bio": "Valid bio", "tags": [] }
+
+### G3 PATCH profile 2 using profile 1's email (name must NOT change)
+PATCH {{baseUrl}}/profiles/2
+Content-Type: application/json
+
+{ "name": "Should Not Change", "email": "asha@example.test" }
+
+### G4 confirm profile 2 is unchanged
+GET {{baseUrl}}/profiles/2
+
+### G5 a profile may keep its own email -> 200
+PUT {{baseUrl}}/profiles/2
+Content-Type: application/json
+
+{ "name": "Ravi Kumar", "email": "ravi@example.test", "bio": "Teaches Python and data structures", "tags": ["python", "dsa"] }
+
+############################################################
+### H. FRAMEWORK ERRORS KEEP THEIR STATUS
+############################################################
+
+### H1 wrong content type -> 415
+POST {{baseUrl}}/profiles
+Content-Type: text/plain
+
+hello
+
+### H2 method not allowed -> 405
+DELETE {{baseUrl}}/profiles/1
+
+### H3 unknown URL -> 404
+GET {{baseUrl}}/nothing-here
+
+############################################################
+### I. catchAll -> 500 (see README / Step 5: temporary simulated failure on id 666)
+############################################################
+
+### I1 -> 500 {"status":500,"message":"Internal server error", ...} only while the temporary line is added
+GET {{baseUrl}}/profiles/666

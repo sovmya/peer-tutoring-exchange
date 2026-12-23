@@ -1,28 +1,36 @@
 package edu.sst.peertutoringexchange.dto;
 
+import edu.sst.peertutoringexchange.validation.TrimmedSize;
+import edu.sst.peertutoringexchange.validation.ValidationPatterns;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-// PUT: the complete editable state. A missing/null "tags" clears the tags.
+// PUT: full replacement, same rules as create
 public record TutorProfileReplaceRequest(
 
         @NotBlank(message = "Name is required")
-        @Size(max = 100, message = "Name must not exceed 100 characters")
+        @TrimmedSize(min = 2, max = 100, message = "Name must be 2 to 100 characters after trimming")
         String name,
 
         @NotBlank(message = "Email is required")
         @Email(message = "Email must be a valid email address")
-        @Size(max = 255, message = "Email must not exceed 255 characters")
+        @Pattern(regexp = ValidationPatterns.EMAIL, message = "Email must be a valid email address")
+        @Size(max = 254, message = "Email must not exceed 254 characters")
         String email,
 
         @NotBlank(message = "Bio is required")
-        @Size(max = 1000, message = "Bio must not exceed 1000 characters")
+        @TrimmedSize(min = 5, max = 1000, message = "Bio must be 5 to 1000 characters after trimming")
         String bio,
 
-        @Size(max = 20, message = "At most 20 tags are allowed")
-        List<@NotBlank(message = "Tags must not be blank") @Size(max = 50, message = "A tag must not exceed 50 characters") String> tags
+        @NotNull(message = "Tags are required (use [] for none)")
+        @Size(max = 10, message = "At most 10 tags are allowed")
+        List<@NotBlank(message = "Tags must not be blank")
+             @TrimmedSize(min = 1, max = 40, message = "Each tag must be 1 to 40 characters after trimming")
+             String> tags
 ) {
 }

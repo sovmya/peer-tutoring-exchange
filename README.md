@@ -1,102 +1,113 @@
-# Peer Tutoring Exchange - Lab 02
+# Peer Tutoring Exchange - Lab 03
 
-Spring Boot REST API with two persisted modules: **TutorProfile** and **TutoringOffer** (listing).
+Extends Lab 02 (TutorProfile + TutoringOffer modules, all routes and method names unchanged) with Bean Validation,
+database pagination, custom exceptions and centralized error handling.
 Base package `edu.sst.peertutoringexchange`, entry point `PeerTutoringExchangeApplication`.
 Stack: Java 17, Spring Boot, Spring Data JPA, PostgreSQL.
 
 ## Setup
-1. Create the database (once):
-   ```sql
-   CREATE DATABASE peertutoring OWNER devconnect_c;
-   ```
-   Defaults: URL `jdbc:postgresql://localhost:5432/peertutoring`, user `devconnect_c`.
-   Override with env vars `DB_URL` and `DB_USERNAME`.
-2. Set the password as an environment variable (it is NOT stored in the repo):
-   ```powershell
-   $env:DB_PASSWORD = "your_password"
-   ```
-3. Run (same terminal):
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-   Tables are created automatically (`ddl-auto=update`). The app listens on http://localhost:8080.
+1. Create the database (once): `CREATE DATABASE peertutoring OWNER devconnect_c;`
+   (defaults: `jdbc:postgresql://localhost:5432/peertutoring`, user `devconnect_c`; override with env vars
+   `DB_URL`, `DB_USERNAME`).
+2. Set the password as an environment variable (never committed): `$env:DB_PASSWORD = "your_password"`
+3. Run: `.\mvnw.cmd spring-boot:run` (http://localhost:8080). Tables are created by `ddl-auto=update`.
 
 ## Endpoints
+| HTTP | Path | Java method | Validated input |
+|---|---|---|---|
+| POST | /api/profiles | create | body |
+| GET | /api/profiles | findAll | page, size |
+| GET | /api/profiles/{id} | findById | id > 0 |
+| PUT | /api/profiles/{id} | replace | id > 0, body |
+| PATCH | /api/profiles/{id} | patch | id > 0, body |
+| GET | /api/profiles/search?tag= | searchByTag | tag, page, size |
+| POST | /api/listings | create | body |
+| GET | /api/listings | findAll | page, size |
+| GET | /api/listings/{id} | findById | id > 0 |
+| PUT | /api/listings/{id} | replace | id > 0, body |
+| PATCH | /api/listings/{id} | patch | id > 0, body |
+| GET | /api/listings/search?tag= | searchByTag | tag, page, size |
+| GET | /api/listings/by-owner/{ownerId} | findByOwnerId | ownerId > 0, page, size |
 
-### Profiles - `/api/profiles` (`TutorProfileController`)
-| HTTP | Path | Method | Success | Errors |
-|---|---|---|---|---|
-| POST | `/api/profiles` | create | 201 | 400, 409 duplicate email |
-| GET | `/api/profiles` | findAll | 200 (`[]` if none) | |
-| GET | `/api/profiles/{id}` | findById | 200 | 404 |
-| PUT | `/api/profiles/{id}` | replace | 200 | 400, 404, 409 |
-| PATCH | `/api/profiles/{id}` | patch | 200 | 400, 404, 409 |
-| GET | `/api/profiles/search?tag=java` | searchByTag | 200 (`[]` if none) | 400 missing tag |
+Status codes: 201 create; 200 reads/updates; 400 invalid input; 404 missing record/owner; 409 duplicate email;
+405/415 framework errors keep their status; 500 unexpected (safe message).
 
-### Listings - `/api/listings` (`TutoringOfferController`)
-| HTTP | Path | Method | Success | Errors |
-|---|---|---|---|---|
-| POST | `/api/listings` | create | 201 | 400, 404 unknown owner |
-| GET | `/api/listings` | findAll | 200 (`[]` if none) | |
-| GET | `/api/listings/{id}` | findById | 200 | 404 |
-| PUT | `/api/listings/{id}` | replace | 200 | 400, 404 |
-| PATCH | `/api/listings/{id}` | patch | 200 | 400, 404 |
-| GET | `/api/listings/search?tag=collections` | searchByTag | 200 (`[]` if none) | 400 missing tag |
-| GET | `/api/listings/by-owner/{ownerId}` | findByOwnerId | 200 (`[]` if owner has none) | 404 unknown owner |
+## Validation rules (Jakarta Bean Validation on DTOs, `@Valid` on bodies, `@Validated` + constraints on parameters)
+| Data | Rule |
+|---|---|
+| profile `name`, listing `title` | required, nonblank, 2-100 characters after trimming |
+| `email` | required, valid format, at most 254 characters |
+| profile `bio`, listing `description` | required, nonblank, 5-1000 characters after trimming |
+| `tags` | array required (may be `[]`), 0-10 items, each nonblank and 1-40 characters after trimming |
+| listing `ownerId` | required on create and replace, positive integer |
+| path ids, `ownerId` path variable | positive integer |
+| `tag` (search) | required, nonblank, 1-40 characters after trimming |
+| `page` | integer >= 0 (default 0) |
+| `size` | integer 1-100 (default 10) |
 
-## Examples
-```http
-POST /api/profiles
-{ "name": "Asha Rao", "email": "asha@example.test", "bio": "Teaches Java to beginners", "tags": ["java"] }
--> 201 { "id": 1, "name": "Asha Rao", "email": "asha@example.test", "bio": "Teaches Java to beginners", "tags": ["java"] }
+"Trimmed" lengths use the custom constraint `@TrimmedSize`.
+Create and Replace DTOs are records with the same rules. Validation runs before the service, so a 400 never changes data.
 
-POST /api/listings
-{ "title": "Java collections practice", "description": "Beginner exercises on lists and maps", "tags": ["collections"], "ownerId": 1 }
--> 201 { "id": 1, "title": "Java collections practice", "description": "Beginner exercises on lists and maps", "tags": ["collections"], "ownerId": 1 }
+**PATCH:** supplied values follow the same rules; omitted fields stay unchanged; `"tags": []` clears the tags; an
+empty object `{}` is a valid no-op; an **explicit `null`** for any field is rejected with 400 (omit the field instead).
+The PATCH DTOs are classes whose setters record which fields arrived as `null`, because a record cannot tell
+"omitted" from "null". The service rejects those with `InvalidRequestException` before touching any data.
 
-GET /api/profiles/search?tag=JAVA   -> 200 [ Asha ]
-GET /api/listings/by-owner/1        -> 200 [ the listing ]
+## Pagination
+All collection routes take `page` and `size` and return:
+```json
+{
+  "content": [ { "...": "existing response DTOs" } ],
+  "page": 0,
+  "size": 2,
+  "totalElements": 4,
+  "totalPages": 2,
+  "first": true,
+  "last": false
+}
 ```
+- Done in the database: `findAll(Pageable)`, `findDistinctByTag(tag, Pageable)` (JPQL with `DISTINCT` and an explicit
+  count query), `findByOwner_Id(ownerId, Pageable)`. Filtering happens before pagination; sorting is always by `id`
+  ascending.
+- No matches: `content: []`, `totalElements: 0`, `totalPages: 0`, `first: true`, `last: true`.
+- Out-of-range page: 200 with empty `content`, correct totals, `last: true`.
+- `by-owner` on an unknown owner is a 404, not an empty page.
 
-## Data model
-- `TutorProfile`: `id` (generated), `name`, `email` (unique), `bio`, `tags` (element collection, table `tutor_profile_tags`).
-- `TutoringOffer`: `id` (generated), `title`, `description` (topic + learner level), `tags` (table `tutoring_offer_tags`),
-  `owner` (`@ManyToOne` to `TutorProfile`, column `owner_id`, required).
+## Errors
+Every error has the same JSON shape (`GlobalExceptionHandler`, `@RestControllerAdvice`):
+```json
+{ "status": 400, "message": "Validation failed", "path": "/api/profiles", "errors": { "name": "Name is required" } }
+```
+`errors` is `{}` for non-field errors.
 
-## DTO decisions
-- DTOs are Java records in `dto`: `<Entity>CreateRequest`, `ReplaceRequest`, `PatchRequest`, `Response`.
-- Entities never leave the service layer; the service maps DTO <-> entity.
-- The response exposes only business fields; the listing response exposes `ownerId` instead of a nested profile
-  (no recursion).
-- **POST**: required `name`, `email`, `bio` (profile); `title`, `description`, `ownerId` (listing). `tags` optional.
-- **PUT**: full editable state. Required fields as in POST; missing `tags` clears the tags. For listings `ownerId` is
-  optional: if sent the owner must exist, if omitted the current owner is kept.
-- **PATCH**: every field optional. Omitted fields and explicit `null` are both treated as "no change" (a field cannot be
-  cleared with PATCH). If `tags` is sent (even `[]`) the tag list is replaced. A blank string is rejected with 400.
-- Generated IDs are never accepted from the client and are preserved on updates.
-- Tags are trimmed, blanks removed and case-insensitive duplicates dropped; the first spelling is kept.
+| Exception | HTTP |
+|---|---|
+| TutorProfileNotFoundException (profile or owner id) | 404 |
+| TutoringOfferNotFoundException | 404 |
+| DuplicateTutorProfileEmailException | 409 |
+| InvalidRequestException | 400 |
+| MethodArgumentNotValidException (body validation) | 400 |
+| ConstraintViolationException (path/query validation) | 400 |
+| unreadable body, wrong parameter type, missing parameter | 400 |
+| HttpRequestMethodNotSupportedException | 405 |
+| HttpMediaTypeNotSupportedException | 415 |
+| anything else (`catchAll`) | 500, message "Internal server error", cause logged server-side |
 
-## Rules
-- Contact email is unique, compared case-insensitively (`findByEmailIgnoreCase`). A profile may keep its own email on
-  PUT/PATCH.
-- Tag search matches a complete tag, ignoring case, and returns each record once (`DISTINCT`, JPQL with bound parameter).
-- `findByOwnerId` checks the profile exists first (404), then returns its listings (`findByOwner_Id`).
-- Errors: 400 invalid input (Bean Validation, malformed JSON, bad id, missing `tag`), 404 missing record or owner,
-  409 duplicate email. 404/409 use small `@ResponseStatus` exceptions (no global handler, per the brief).
+Duplicate email: checked case-insensitively (`findByEmailIgnoreCase`) and enforced by a database UNIQUE constraint; a
+constraint violation (e.g. two simultaneous requests) is translated to `DuplicateTutorProfileEmailException` (409).
+All writes run in one transaction, so a failed request leaves stored data unchanged.
 
-## Verification (requests are in `requests.http`)
-- [✓] Create, list, retrieve, replace, patch and search for both modules
-- [✓] GET responses contain only DTO fields
-- [✓] Data survives an application restart
-- [✓] PUT replaces the full editable state
-- [✓] PATCH of one field keeps the other fields; explicit `null` leaves the field unchanged
-- [✓] Mixed-case tag search works; a search with no match returns `[]`
-- [✓] Invalid input -> 400; missing record -> 404; duplicate email -> 409
-- [✓] Listings for an existing owner -> 200; for an unknown owner -> 404
+## Verification (requests in `requests.http`, VS Code REST Client; can be pasted into Postman)
+- [ ] Valid Lab 02 requests still work (section A, C)
+- [ ] Invalid POST / PUT / PATCH -> 400, data unchanged (section D)
+- [ ] Invalid ids and paging parameters -> 400 (section E)
+- [ ] All five paginated routes, including empty and out-of-range results (section B)
+- [ ] Mixed-case tag search with `java` (B6-B8, B13)
+- [ ] Missing resources -> 404; unknown owner -> 404 (section F, B18)
+- [ ] Duplicate email -> 409 and data unchanged (section G)
+- [ ] Malformed JSON, wrong types, missing parameters -> 400; 405 and 415 keep their status (D19, D7, E, H)
+- [ ] `catchAll` returns the safe 500 for a simulated unexpected exception (I1)
+- [ ] Data survives a restart
 
-## Request checklist
-All requests with expected status codes: [`requests.http`](requests.http) (VS Code REST Client; also pasteable into Postman).
-
-## Out of scope for this lab
-Authentication, pagination and a global error handler. Slots, booking requests, confirmations and history come in
-later labs.
+## Out of scope
+Authentication, slots, booking requests and session history (later labs).
